@@ -1,0 +1,968 @@
+<!doctype html>
+<html lang="de">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PLM Reifegradmodell  Tool</title>
+
+  <!-- CDN libs (funktionieren lokal, wenn Internetverbindung besteht). -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #f7f9fb;
+      --accent: #2f6fa6;
+      --accent-light: #8fb6e6;
+      --muted: #6b7280;
+      --panel: #ffffff;
+      --balk: #b4c8e6;
+    }
+
+    body {
+      font-family: Inter, Segoe UI, Arial;
+      margin: 0;
+      background: var(--bg);
+      color: #1f2937;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 18px auto;
+      padding: 18px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: 20px;
+      margin: 0;
+      color: var(--accent);
+    }
+
+    .logo-placeholder {
+      width: 150px;
+      height: 48px;
+      border: 2px solid #cfcfcf;
+      background: #eee;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #666;
+      font-weight: 600;
+      border-radius: 4px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--panel);
+      padding: 14px;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+      border: 1px solid #e6eef8;
+    }
+
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+     
+    }
+
+    .table th {
+      background: #d5dfee;
+      color: #06253a;
+      padding: 8px;
+      text-align: left;
+      border-bottom: 1px solid #e1eef6;
+    }
+
+    .table td {
+      padding: 8px;
+      border-bottom: 1px solid #f1f6fb;
+      vertical-align: top;
+   
+    }
+   /* --- Nur die Bewertungs-Tabelle --- */
+#questionsTable th:nth-child(2),
+#questionsTable td:nth-child(2) {
+  max-width: 500px;        /* Breite der Fragen-Spalte */
+  white-space: normal;      /* Zeilenumbruch erlauben */
+  word-break: break-word;   /* Lange Wörter umbrechen */
+}
+
+/* Textarea für Kommentare */
+textarea {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: 6px;
+  border-radius: 4px;
+  border: 1px solid #cfd9e8;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+    .dim-row {
+      background: var(--balk);
+      color: #083046;
+      font-weight: 700;
+    }
+
+    .dim-spacer {
+  width: 0;
+  padding: 0;
+  border: none;
+}
+
+
+    select {
+      padding: 6px;
+      border-radius: 4px;
+      border: 1px solid #cfd9e8;
+      background: white;
+    }
+
+    .small {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 8px 12px;
+      background: var(--accent);
+      color: white;
+      border-radius: 6px;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+    }
+
+    .btn.secondary {
+      background: #6b7280;
+    }
+
+    .flex {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .sum-row {
+      background: #eef3f9;
+      font-weight: 700;
+    }
+
+    .recommendation {
+      background: #fff;
+      border-left: 4px solid var(--accent);
+      padding: 10px;
+      margin-bottom: 8px;
+      border-radius: 4px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .tab {
+      padding: 8px 12px;
+      border-radius: 6px;
+      background: #e9f2fb;
+      color: var(--accent);
+      cursor: pointer;
+    }
+
+    .tab.active {
+      background: var(--accent);
+      color: white;
+    }
+
+    footer {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #666;
+    }
+
+    @media (max-width:980px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      .logo-placeholder {
+        width: 120px
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>PLM Reifegradmodell</h1>
+      </div>
+      
+      <div style="width:160px;height:48px;display:flex;align-items:center;justify-content:center;">
+  <img src="Vollmann_logo.png" alt="Firmenlogo"
+       style="max-height:48px;max-width:160px;object-fit:contain;border-radius:4px;">
+</div>
+
+    </header>
+
+    <div class="tabs" id="tabs">
+      <div class="tab active" data-tab="bewertung">Bewertung</div>
+      <div class="tab" data-tab="auswertung">Auswertung</div>
+    </div>
+
+    <div id="content" class="grid">
+      <!-- Bewertung -->
+      <div class="card" id="bewertungCard">
+        <div class="small" style="margin-bottom:6px;color:#374151;">
+          <button id="resetAll" class="btn btn-secondary">Neu starten</button>
+
+  💡 <strong>Hinweis:</strong> Für weitere Erläuterungen zu den Fragen den Mauszeiger über den Text bewegen. 
+      </div>
+
+        <table class="table" id="questionsTable" aria-label="Fragen">
+          <thead>
+            <tr>
+    <th style="width:15%;">Dimension</th>
+    <th style="width:65%;">Kriterium / Frage</th>
+    <th style="width:20%;">Punkte</th>
+            </tr>
+          </thead>
+          <tbody id="questionsBody">
+            <!-- Wird per JS befüllt -->
+          </tbody>
+        </table>
+        <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;">
+          <div class="small">Hinweis: Fahre mit der Maus über eine Frage, um die Erläuterung zu sehen.</div>
+          <div class="flex">
+            <button class="btn" id="calcBtn">Auswertung aktualisieren</button>
+            <button class="btn secondary" id="resetBtn">Zurücksetzen</button>
+           
+          </div>
+        </div>
+      </div>
+
+      <!-- Auswertung -->
+      <div class="card" id="auswertungCard" style="height:100%;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+          <div>
+            <h2 style="margin:0;color:var(--accent);font-size:16px">PLM Reifegrad  Auswertung</h2>
+            <div class="small">Zusammenfassung der Reifegrade und Handlungsempfehlungen</div>
+          </div>
+          <div style="text-align:right;">
+            <div class="flex" style="margin-bottom:8px;">
+              <button class="btn" id="exportExcel">Als Excel herunterladen</button>
+              <button class="btn secondary" id="exportPdf">Auswertung als PDF</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:12px;margin-top:8px;">
+          <div style="flex:1;">
+            <table class="table" id="summaryTable">
+              <thead>
+                <tr>
+                  <th>Dimension</th>
+                  <th>Reifegrad (1-5)</th>
+                  <th class="small">Punkte (0-30)</th>
+                </tr>
+              </thead>
+              <tbody id="summaryBody"></tbody>
+              <tfoot>
+                <tr class="sum-row">
+                  <td><strong>Durch. Reifegrad</strong></td>
+                  <td id="gesamtReife">-</td>
+                  <td id="gesamtPunkte">-</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <div style="width:420px;">
+            <canvas id="radarChart" width="420" height="300"></canvas>
+          </div>
+        </div>
+
+    <h3 style="margin-top:24px;color:#374151;font-weight:500;">
+  Handlungsempfehlungen für Ihr Product Lifecycle Management
+    </h3>
+
+        <div id="recommendationsArea">
+          <!-- Empfehlungen werden hier dargestellt -->
+        </div>
+      </div>
+    </div>
+
+    <footer>PLM Reifegradmodell  lokale Web-App  Erstellt automatisch</footer>
+  </div>
+
+  <script>
+  
+    const dimensions = [
+      "Unternehmensstrategie & Organisation",
+      "Prozesse & Methoden",
+      "Daten & Systeme",
+      "Technologie & Infrastruktur",
+      "Mitarbeiter & Kompetenzen",
+      "Kultur & Innovation"
+    ];
+
+    const questions = [
+      // 5 pro Dimension: {q: "...", hint: "..."}
+      [ //"Unternehmensstrategie & Organisation"
+       { q: "Gibt es Systemvorgaben im Produktentwicklungsprozess für ein PLM- und CAD-System? ", hint: "Werden Systemstandards von der IT definiert" },
+       { q: "Werden Meilensteine im Produktentwicklungsprozess angelehnt an anerkannte Modelle oder Richtlinien definiert", hint: "Wird der APQP-Prozess, die FMEA oder VDI Richtlinie 2221 angewendet?" },
+        { q: "Existiert ein Governance-Modell (Lenkungsgremium, Prozesse, KPIs und Cloud/ On-Premise Vergleich analysiert,) für PLM?", hint: "Benennung verantwortlicher Personen, Definition von Workflows, Messbare Kennzahlen und Zielen" },
+        { q: "Ist das Lieferkettenmanagement langfristig und kooperativ geplant ?", hint: "Abpsrachen mit Zulieferern zu fairen Preisen und gemeinsamer Entwicklung(splattform) mit Datentransfer oder taktische, preisbasierte Zulieferer-Beziehungen ('Nein')" },
+        { q: "Ist das Geschäftsmodell in Bezug auf den Entwicklungsprozess festgelegt?", hint: "Nennung im Freitextfeld empfohlen: Make to Stock (Lagerware), Assemble to Order (Produktkonfiguration), Make to Order (Individuelle Bauteilfertigung), Engineer to Order (Spezialanfertigung mit indiv. Entwicklungszyklus)" } 
+         
+       // { q: "Ist PLM in der Unternehmensstrategie verankert?", hint: "PLM-Ziele sind mit der Gesamtstrategie abgestimmmt." },
+      ],
+      [   //"Prozesse & Methoden"
+        { q: "Sind standardisierte Workflows in der Produktentwicklung inklusive Freigabemanagment vorhanden?", hint: "Dokumentierte Prozesse mit Freigabeschritten." },
+         { q: "Sind Schnittstellen zwischen Abteilungen klar beschrieben?", hint: "Übergaben und Verantwortungen klar definiert, z.B. zwischen Konstruktion und Fertigung." },
+         { q: "Sind Datenzugriffsrechte geregelt bzw. eingeschränkt?", hint: "Datenzugriffe nur bei gewünschter Rolle bzw. Berechtigung eines Users zugänglich?." },
+        { q: "Existiert eine durchgängige Datenstruktur ohne redundante Inhalte (Single Source of Truth)?", hint: "Wird ein Datesatz über den gesamten Prozess weitergeführt?" },
+        { q: "Sind Produktionsprozesse digital überwachbar bzw. steuerbar abseits der Maschine?", hint: "Maschinenparameter sind überwachbar 'teilweise'und für fernsteuerbar 'ja' angeben." }
+      ],
+      [     //"Daten & Systeme"
+        { q: " Werden Produktdaten durch Metadaten klassifiziert, ?", hint: "Einteilung z.B. in CAD-Produkte, Zeichnungen, Projektanlagen." }, 
+        { q: " Gibt es Vorgaben bei der Benennung von bestimmten Datentypen?", hint: "Erhöht die Verarbeitbarkeit durch Strukturierung der Daten." },
+        { q: "Sind Produktdaten versioniert und qualitätsgesichert?", hint: "Ist der Aktualitäts- und Freigabestand von Daten ersichtlich?" },
+        { q: "Werden Daten zwischen Unternehmenssoftware (ERP, CAD, CAQ, MES) übertragen und integriert?", hint: "Sind Schnittstellen und Synchronisationen aktiv?" },
+        { q: " Sind Produktdaten miteinander verknüpft und werden autom. aktualisiert z.B CAD-Produkt und Zeichnung? ", hint: "Wird bei einer Änderung am 3D-Modell automatisch die abgeleitete Zeichnung aktualisiert? " }
+      ],
+      [    //"Technologie & Infrastruktur"
+        { q: "Ist eine zentrale PLM-Software mit gelebtem Änderungsmanagement im Einsatz?", hint: "Standardisierte, unternehmensweite PLM-Lösung, wie 3DEXPERIENCE, Teamcenter, Windchill etc." },
+        { q: "Sind CAD-, ERP-, MES-Systeme an das PLM-System angebunden und werden Daten ausgetauscht?", hint: "Besteht eine beidseitige Verbindung zwischen PLM und weiteren Geschäftssystemen?" },
+        { q: "Gibt es einheitliche IT-Standards im Unternehmen?", hint: "Standardisierte Software (Microsoft-Office, CAD-, ERP-System, Mailprogramm etc), mit einheitlichen Versionen." },
+       { q: "Wird bei der Produktentwicklung als Basis ein Vorgängermodell wiederverwendet und durch Simulationen validiert?", hint: "'Teilweise' für Vorgängermodell/ Erfahrung, 'ja' bei Simulationsdurchführung, auswählen." },
+        { q: "Werden Simulationsmodelle durch Abgleich mit physik. Testergebnissen und Sensordaten (IoT) optimiert?", hint: "Abgleich mit physikalischen Testergebnissen oder gemeldeten Felddaten 'teilweise', für Rückmeldung von Sensordaten/ Echtzeitdaten 'ja'." }
+          // { q: "Ist die Systemlandschaft dokumentiert?", hint: "Systemübersicht und Datenflüsse dokumentiert." },
+          // Wird ein Produktmodell mit seinen Eigenschaften und Verknüpfung aus verschied. Systemen erstellt? hint: Nutzbar zum Anzeigen der Gestalt (CAD-Daten), Simulationsdaten (FEM, EMV, Regelungst.), Erstellung von Fertigungsanleitung
+      ],
+      [     //"Mitarbeiter & Kompetenzen"
+        { q: "Gibt es Schulungen zum Thema PLM und gezielte  Kompetenzentwicklung von internen oder externen PLM-Champions?", hint: "Regelmäßige PLM-Schulungen zu Workflows für Schlüsselrollen und spezifische Prozessschritte." },
+        { q: "Verfügen Mitarbeiter über Wissen im Bereich Industrie 4.0 (Data Analytics, IoT, KI, Datenmanagement und -transfer)?", hint: "Bewusstsein für das Potenzial im Produktions- und Entwicklungsprozess, sowie Risiken und Chancen." },
+      //  { q:  Mitarbeiter in PLM-Projekte eingebunden und kennen Konzepte zum Änderungs-, Freigabe- und Projektrmanagement?", hint: "Interdisziplinäre Beteiligung aktiv gefördert." },
+       { q: "Funktioniert der Transfer von Wissen, Daten und Produkten zwischen Teams und Abteilungen?", hint: "Regelmäßige Austauschformate und gemeinsamer Datenspeicher vorhanden z.B. zwischen Konstruktion und Fertigung." },
+         { q: "Wird Fachwissen durch abteilungsspezifische Arbeitsanleitungen zur Verfügung gestellt?", hint: "Oder Wiki-Beiträge für fundiertes Verständnis einer Technologie/ Vorgehensweise." },
+          { q: "Ist Verständnis für die Auswirkungen von Konstruktionsänderungen in allen Bereichen vorhanden?", hint: "Konstruktionsänderungen ziehen eine Reihe an vor- und nachgelagerten Aufgaben mitsich." }
+      
+      ],
+      [     // "Kultur & Innovation"
+        { q: "Wird interdisziplinäre Zusammenarbeit gefördert?", hint: "Gibt es gemeinsame Ziele und Kooperation zwischen Fachbereichen, z.B zwischen Marketingexperten, Designern und Ingenieuren?" },
+        { q: "Besteht eine Innovationskultur (echnologie-Scouting-Prozess etabliert)?", hint: "Neue Ideen zu technologischen Verbesserungen werden aktiv unterstützt (z.B. durch Besuch von Messen)." },
+        { q: "Gibt es regelmäßige Feedbackrunden und Dokumentation von Lessons Learned?", hint: "Dokumetation von Zwischenfällen, Maßnahmen und Erfolgserfahrungen in Projekten etabliert." },
+     { q: "Steht die Entwicklungshistorie der User Community aufbereitet zur Verfügung?", hint: "'teilweise' für manuell zusammenstellbar, 'ja'für geordnet und abrufbar " },
+     { q: "Werden Konstruktionsdaten vergangener Projekte, mit Aktualitätsbezug, wiederverwendet?", hint: "Daten früherer Innovationsschritte werden refenziert ('teilweise') oder wiederverwendet ('ja')" }
+        // { q: "Werden Prozesse regelmäßig bewertet und verbessert?", hint: "Kontinuierliche Verbesserung ist institutionalisiert." },
+
+      ]
+      //Diese Frage als Dropdown aufbauen: 1 zentrale Datenbank; 2 Dateibasierter Speicher
+      // { q: "Sind Produktdaten in einer zentralen Datenbank verwaltet ('ja') oder in dateibasierten Formaten (Excel, Pdf, Dateien..)('nein')?", hint: "Gibt es ein PDM-System bzw. eine Datenbank, auf die jede Anwendung zugreifen kann?" },
+    ];
+
+    /* Empfehlungen (Level 1..5) */
+    const recommendations = {
+      "Unternehmensstrategie & Organisation": [
+        "Grundlagen schaffen: Digitalisierungsstrategie definieren und mit dem Management abstimmen, Recherche zur Auswahl eines Effizienz steigernden Systems inklusive Cloud-/ On-Premise-Hosting Vergleich.",
+        "PLM-Roadmap erstellen: PLM-System nach Anwendungsfokus (Engineering/ Projektverwaltung/..), Lizenzmodell, Management-Absprache und Budget planen.",
+        "PLM-System einrichten: PLM-Steuerungsmodule, wie Projekt- und Freigabemanagement testen, Benutzerrollen anlegen, Wissenbeiträge als Anwendungshilfe erstellen .",
+        "Strategisch verankern: Unternehmensstrategie für PLM umsetzen, langfristige Budgetplanung realisieren und Fortschritt mit messbaren Kennzahlen verknüpfen.",
+        "Unternehmensweit optimieren: PLM als Träger für Geschäftsmodelle nutzen, kontinuierliches Benchmarking (Verbesserung der Prozesse), Zur unternehmensweiten Informationsplattform aufbauen."
+      ],
+      "Prozesse & Methoden": [
+        "Basisprozesse dokumentieren: einfache Workflows für das Änderungs- und Projekt(daten)management einführen, Strukturgramm für PLM-Prozesse erstellen",
+        "Prozesse standardisieren: definierte Änderungs- und Projektmanagementprozesse umsetzen, User-Management aufbauen, erste Automatisierungen planen.",
+        "Prozesse messen: KPIs für Qualität und Durchlaufzeiten definieren, Datenflüsse zwischen prozessrelevanten Systemen einplanen und kontinuierliche Prozessverbesserung vorantreiben.",
+        "Methoden konsolidieren: End-to-End-Prozesse (abteilungsübergreifend von der Kundenanfrage bis zum Abschluss), Schnittstellen zu Entwicklung und Fertigung ausbauen.",
+        "Prozesse optimieren: Lean-Prozesse und Automatisierung umsetzen, Closed-Loop-Feedback aus Fertigungsumfeld, sowie von Kunden und Zulieferern umsetzen."
+      ],
+      "Daten & Systeme": [
+        "Datenbasis schaffen: Digitalisierung der Unternehmensdaten als Grundlage schaffen, einfache Namenskonventionen für Daten, Pflege von Metadaten (Produktattribute/ Klassifizierungen).",
+        "Datenqualität erhöhen: PLM-System als zentrale Ablage für CAD/Produktdokumente nutzen (evtl. Datenmigration aus Altspeicher), Softwareeinstellungen und Datenzugriffe regeln und erste Systemschnittstellen (z. B. CAD-PLM) realisieren.", 
+        "Systemintegration vorantreiben: Anbindung des ERP- und MES-System mit beidseitigen Datenflüssen ermöglichen (z.B Stücklisten (PLM-System), Fertigungsstatus  (MES), sowie Lagerdaten (ERP) austauschen).",
+        "Datengetrieben arbeiten: abgteilungsübergreifender einheitlicher digitaler Produktkern (einheitlichen Produktmodells mit vollständigem Kontext), Historie (Rückverfolgbarkeit) aufrufbar, Anfertigung spezifischer Stücklisten (E-und M-BOM).",
+        "Digital Twin & Analytics: Digitalen Zwilling von Produkten (Realitätsabbild mit Echtzeitinformationen) aufbauen, Advanced Analytics/ Prognosenerstellung mithilfe KI zur vollumfänglichen Prozessoptimierung."
+      ],
+      "Technologie & Infrastruktur": [
+        "Grundlegende IT bereitstellen: PLM-Systeme und evtl. Datenbanken vergleichen und Auswahl treffen, stabiler Server/Cloud-Zugang.",
+        "Moderne Architektur planen: Skalierbarkeit für steigende Anforderungen ermöglichen und Sicherheitskonzept definieren, Datenaustausch mit CAD-System einrichten.",
+          "Betrieb optimieren: Performance der Prozesse validieren, APIs (Software-Schnittstellen) zu externen Programmen einplanen, regelmäßige Updates durchführen und Sicherheitsprozesse prüfen.",
+        "Integration & Automatisierung: Schnittstellen zum ERP- und MES-System empfohlen, Automatisierung wiederkehrender Tasks und Datenflüsse ermöglichen.",
+        "Zukunftsfähige Plattform: Cloud-native Auslegung bei neuer Software, sowie API-first (Schnittstellen als Basis für Systemauslegung), Plattform für Innovation, Information, Kommunikation und Skalierung nutzen."
+      ],
+      "Mitarbeiter & Kompetenzen": [
+        "Know-how aufbauen: PLM-Basisschulungen, Identifikation und Unterstüzung von PLM-Champions (Experten im eigenen Unternehmen oder engagierte Dienstleister).",
+        "Schulungsprogramme etablieren: regelmäßige Trainings, einfache How-to-Guides bereitstellen für selbstständiges Lernen und Problembewältigung.",
+        "Kompetenzen messen: Role-based Trainings und Communities of Practice etablieren, Prozessüberwachen (Monitoring) ermöglichen, Prozesskette aktiv verbessern.",
+        "Prozesse aktiv managen: Einheitliche Prozesse für Änderungen, Freigaben und Versionierung organisationsweit umsetzen, sowie Standards für Produktdaten zur Struktur, Benennung etc. verwenden.",
+        "Kultur des Lernens: Stakeholder einbinden, Rollout-Pläne umsetzen, internes Coaching, Expertennetzwerke, PLM-System als führendes CAD-Verwaltungssystem etablieren."
+      ],
+      "Kultur & Innovation": [
+        "Kultur starten: Offenheit für Veränderung fördern, kleine Innovationsprojekte initiieren, um ein Bewusstsein für die Chancen und Vorteile zu erschaffen.",
+        "Feedback-Schleifen etablieren: Lessons-learned-Meetings und einfache KPI-Reviews mit Dokumentation und anschließender Bereitstellung der Ergebnisse.",
+        "Innovation strukturieren: Ideation-Prozesse etablieren, Ergebnisse strukturieren und in cross-funktionalen Teams ausarbeiten.",
+        "Datengetriebene Innovation: Nutzung von aktuellen Daten für Produktverbesserungen und Roadmap-Entscheidungen.",
+        "Offene Innovationsplattform: Kollaboration mit Kunden, Lieferanten und Partnern, proaktive Produktlebenszyklus-Management-System mit KI-basierter Entscheidungsunterstützung."
+      ]
+    };
+
+    /* --- Aufbau der Fragen-UI --- */
+    const questionsBody = document.getElementById('questionsBody');
+
+    function makeRow(dimIndex, qIndex) {
+      const trDim = document.createElement('tr');
+      if (qIndex === 0) {
+        trDim.classList.add('dim-row');
+        const tdDim = document.createElement('td');
+        tdDim.textContent = dimensions[dimIndex];
+        tdDim.rowSpan = 6; // 5 Fragen + sum placeholder
+        trDim.appendChild(tdDim);
+      }
+      
+    }
+
+    function buildQuestions() {
+      questionsBody.innerHTML = '';
+      for (let d = 0; d < dimensions.length; d++) {
+        // dimension header row as full-width 'balken'
+       /* const hdr = document.createElement('tr');
+        hdr.className = 'dim-row';
+        const td1 = document.createElement('td');
+        td1.textContent = dimensions[d];
+        td1.colSpan = 4;
+        hdr.appendChild(td1);
+        questionsBody.appendChild(hdr);*/
+          // Dimension Header + rowspan für Fragen + Kommentar + Summe
+          const numRows = 5 + 1 + 1; // 5 Fragen + Summe + Kommentar
+          const trDim = document.createElement('tr');
+          trDim.className = 'dim-row';
+          const tdDim = document.createElement('td');
+          tdDim.textContent = dimensions[d];
+          tdDim.rowSpan = numRows;
+          trDim.appendChild(tdDim);
+          questionsBody.appendChild(trDim);
+
+
+        for (let q = 0; q < 5; q++) {
+          const tr = document.createElement('tr');
+         /* tr.dataset.dim = dimensions[d]; 
+          const tdDimBlank = document.createElement('td'); tdDimBlank.style.display = 'dim-spacer';
+          tr.appendChild(tdDimBlank);*/
+
+          const tdQ = document.createElement('td');
+          tdQ.textContent = questions[d][q].q;
+          tdQ.title = questions[d][q].hint; // tooltip
+          tdQ.className = 'small';
+          tr.appendChild(tdQ);
+
+          const tdA = document.createElement('td');
+          const sel = document.createElement('select');
+          sel.dataset.dim = d; sel.dataset.q = q;
+          sel.innerHTML = `
+          <option value="">–</option>
+           <option value="Ja">Ja</option>
+          <option value="Teilweise / In Arbeit">Teilweise / In Arbeit</option>
+          <option value="Nein">Nein</option>`;
+
+          tdA.appendChild(sel);
+          tr.appendChild(tdA);
+
+          const tdP = document.createElement('td'); tdP.textContent = ''; tdP.className = 'small';
+          tr.appendChild(tdP);
+
+          questionsBody.appendChild(tr);
+        }
+
+        // Summen-/Reifegradzeile
+        /*const trSum = document.createElement('tr');
+        trSum.className = 'sum-row';
+        const tdSumLabel = document.createElement('td'); tdSumLabel.textContent = 'Summe / Reifegrad (1-5)'; tdSumLabel.colSpan = 2;
+        trSum.appendChild(tdSumLabel);
+        const tdSumPts = document.createElement('td'); tdSumPts.textContent = '0'; trSum.appendChild(tdSumPts);
+        const tdSumReife = document.createElement('td'); tdSumReife.textContent = '-'; trSum.appendChild(tdSumReife); */
+
+      // Summenzeile
+      const trSum = document.createElement('tr');
+      trSum.className = 'sum-row';
+
+      const tdLabel = document.createElement('td');
+      tdLabel.textContent = 'Summe Punkte';
+      // tdLabel.colSpan = 2;
+
+    trSum.appendChild(tdLabel);
+       const tdSumPts = document.createElement('td');
+      tdSumPts.textContent = '0';
+      tdSumPts.className = 'small';
+    trSum.appendChild(tdSumPts);
+
+    questionsBody.appendChild(trSum);
+
+    // Freitext-Zeile pro Dimension
+const trText = document.createElement('tr');
+
+const tdCommentLabel = document.createElement('td');
+tdCommentLabel.textContent = 'Kommentar zur Dimension';
+tdCommentLabel.colSpan = 2;
+tdCommentLabel.style.fontStyle = 'italic';
+
+const tdText = document.createElement('td');
+tdText.colSpan = 2;
+
+const ta = document.createElement('textarea');
+ta.rows = 3;
+ta.style.width = '100%';
+ta.placeholder = 'Optionale Anmerkungen, Besonderheiten, Einschränkungen …';
+ta.dataset.dim = dimensions[d]; // wichtig für Export
+
+/*ta.style.position = 'relative';
+ta.style.zIndex = '1';
+ta.style.pointerEvents = 'auto';*/
+
+tdText.appendChild(ta);
+//trText.appendChild(tdCommentLabel);
+trText.appendChild(tdText);
+
+questionsBody.appendChild(trText);
+
+      }
+    }
+
+    buildQuestions();
+
+    /* --- Berechnung --- */
+
+/* --- Berechnung optimiert --- */
+function calculate() {
+  const tableRows = Array.from(questionsBody.querySelectorAll('tr'));
+  let summaries = [];
+  let dimIdx = -1;
+
+  for (let i = 0; i < tableRows.length; i++) {
+    const tr = tableRows[i];
+
+    if (tr.classList.contains('dim-row')) {
+      dimIdx++;
+      summaries[dimIdx] = { points: 0, reife: 0 };
+      continue;
+    }
+
+   if (tr.classList.contains('sum-row')) {
+  const sumPts = summaries[dimIdx].points || 0;
+  const tds = tr.querySelectorAll('td');
+
+  //richtige Zelle
+  tds[1].textContent = sumPts.toFixed(1);
+
+  // Reifegrad intern berechnen (für Auswertung)
+  //summaries[dimIdx].reife = Math.max(1, Math.round(sumPts)); alter Code rundet bei .5 auf 
+  summaries[dimIdx].reife =
+  Math.min(5, Math.max(1, Math.floor(sumPts))); //Punktzahl ist maximal 5 und abrunden bei .5 
+
+  continue;
+}
+
+    
+
+    // Punkte pro Frage berechnen
+    
+const sel = tr.querySelector('select');
+if (!sel) continue;
+
+const ans = sel.value;
+let pts = 0;
+if (ans === 'Ja') pts = 1;
+else if (ans === 'Teilweise / In Arbeit') pts = 0.5;
+else pts = 0;
+
+// Punktzelle (3. Spalte, not 4. - weil Dimension-Spalte mit rowspan nicht doppelt gezählt wird)
+const ptsCell = tr.children[2];
+if (ptsCell) ptsCell.textContent = ans ? pts : '';
+
+summaries[dimIdx].points += pts;
+
+
+  }
+
+  // --- Zusammenfassungstabelle ---
+  const summaryBody = document.getElementById('summaryBody');
+  const fragSummary = document.createDocumentFragment(); // Fragment statt innerHTML direkt
+  let totalPts = 0, totalReife = 0;
+
+  for (let i = 0; i < dimensions.length; i++) {
+    const tr = document.createElement('tr');
+    const tdDim = document.createElement('td'); tdDim.textContent = dimensions[i];
+    const tdR = document.createElement('td'); tdR.textContent = summaries[i].reife || 1;
+    const tdP = document.createElement('td'); tdP.textContent = summaries[i].points || 0;
+    tr.appendChild(tdDim); tr.appendChild(tdR); tr.appendChild(tdP);
+    fragSummary.appendChild(tr);
+
+    totalPts += (summaries[i].points || 0);
+    totalReife += (summaries[i].reife || 1);
+  }
+  summaryBody.innerHTML = ''; 
+  summaryBody.appendChild(fragSummary);
+
+  const avgReife = +(totalReife / dimensions.length).toFixed(2);
+  document.getElementById('gesamtReife').textContent = avgReife;
+  document.getElementById('gesamtPunkte').textContent = totalPts;
+
+  // --- Empfehlungen ---
+  const recArea = document.getElementById('recommendationsArea');
+  const fragRec = document.createDocumentFragment(); // Fragment
+  for (let i = 0; i < dimensions.length; i++) {
+    const box = document.createElement('div');
+    box.className = 'recommendation';
+    const title = document.createElement('strong');
+    title.textContent = `${dimensions[i]} – Level ${summaries[i].reife || 1}`;
+    const p = document.createElement('div'); p.style.marginTop = '6px';
+    const dimKey = dimensions[i];
+const level = (summaries[i].reife || 1) - 1;
+
+const recText =
+  recommendations[dimKey] && recommendations[dimKey][level] ? recommendations[dimKey][level]: "Keine Handlungsempfehlung definiert.";
+
+    p.textContent = recText;
+    box.appendChild(title);
+    box.appendChild(p);
+    fragRec.appendChild(box);
+  }
+  recArea.innerHTML = '';
+  recArea.appendChild(fragRec);
+
+  // --- Radar aktualisieren ---
+  updateRadar(summaries, avgReife);
+}
+
+/* Radar chart setup optimiert */
+let radarChart = null;
+function updateRadar(summaries, avgReife) {
+  const labels = dimensions;
+  const dataVals = summaries.map(s => s ? s.reife : 1);
+  const overall = labels.map(_ => avgReife);
+
+  const ctx = document.getElementById('radarChart').getContext('2d');
+  if (!radarChart) {
+    radarChart = new Chart(ctx, {
+      type: 'radar',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Dimensions-Reifegrad', data: dataVals, fill: true, backgroundColor: 'rgba(100,160,255,0.12)', borderColor: 'rgba(100,160,255,0.9)', pointBackgroundColor: 'rgba(100,160,255,0.9)', order: 1 },
+          { label: 'Durch. Reifegrad', data: overall, fill: false, borderColor: 'rgba(0,70,180,0.95)', borderWidth: 2, pointBackgroundColor: 'rgba(0,70,180,0.95)', order: 0 }
+        ]
+      },
+      options: {
+        scales: {
+          r: {
+            suggestedMin: 1,
+            suggestedMax: 5,
+            ticks: { stepSize: 1, display: true },
+            pointLabels: { font: { size: 12 } }
+          }
+        },
+        plugins: { legend: { display: true, position: 'top' } },
+        responsive: true,
+        maintainAspectRatio: false
+      }
+    });
+  } else {
+    // nur Daten aktualisieren
+    radarChart.data.datasets[0].data = dataVals;
+    radarChart.data.datasets[1].data = overall;
+    radarChart.update();
+  }
+}
+
+    /* --- Events --- */
+    document.getElementById('calcBtn').addEventListener('click', calculate);
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      const selects = document.querySelectorAll('#questionsBody select');
+      selects.forEach(s => { s.value = ''; });
+      calculate();
+    });
+
+    /* Tabs */
+    document.querySelectorAll('.tab').forEach(t => {
+      t.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+        t.classList.add('active');
+        const show = t.dataset.tab;
+        document.getElementById('bewertungCard').style.display = show === 'bewertung' ? 'block' : 'none';
+        document.getElementById('auswertungCard').style.display = show === 'auswertung' ? 'block' : 'none';
+      });
+    });
+    // initial: show Bewertung, hide Auswertung
+    document.getElementById('auswertungCard').style.display = 'none';
+
+    /* Export Excel using SheetJS */
+    /*Neuer Code mit Handlungsempfehlungen */ 
+document.getElementById('exportExcel').addEventListener('click', async () => {
+  const wb = XLSX.utils.book_new();
+
+  // --- Bewertung sheet ---
+  const wsData = [["Dimension", "Kriterium / Frage", "Antwort", "Punkt"]];
+  let curDim = '';
+  const rows = document.querySelectorAll('#questionsBody tr');
+  rows.forEach(tr => {
+    if (tr.classList.contains('dim-row')) {
+        // Leere Zeile einfügen vor jeder neuen Dimension (außer vor der ersten)
+    if (wsData.length > 1) wsData.push(["", "", "", ""]);
+     
+    curDim = tr.children[0].textContent;
+      return;
+    }
+    if (tr.classList.contains('sum-row')) {
+      //wsData.push([curDim + " - Summe", "", tr.children[1]?.textContent || '', tr.children[2]?.textContent || '']);
+      wsData.push([curDim + " - Summe", "", "", tr.children[1]?.textContent || '']);
+
+      return;
+    }
+     // Freitext pro Dimension
+  const ta = tr.querySelector('textarea');
+  if (ta) {
+    wsData.push([
+      curDim,
+      'Kommentar zur Dimension',
+      ta.value || '',
+      ''
+    ]);
+    return;
+  }
+    const qCell = tr.children[0]; if (!qCell) return;
+    const sel = tr.querySelector('select');
+    const ans = sel ? sel.value : '';
+    const pt = tr.children[2]?.textContent || '';
+    wsData.push([curDim, qCell.textContent, ans, pt]);
+  });
+  const ws1 = XLSX.utils.aoa_to_sheet(wsData);
+  
+  // --- Kopfzeile fett formatieren (mit korrektem Format für SheetJS) ---
+  const headerStyle = { font: { bold: true, color: { rgb: 'FF000000' } }, fill: { fgColor: { rgb: 'FFFFFFFF' } } };
+  ['A1', 'B1', 'C1', 'D1'].forEach(cell => {
+    ws1[cell].s = headerStyle;
+  });
+  
+  // Zellformate aktivieren
+  if (!wb.cellFormats) wb.cellFormats = [];
+  ws1['!cellFormats'] = true;
+// Spaltenbreite für Bewertung sheet
+ws1['!cols'] = [
+  { wch: 40 }, // Dimension
+  { wch: 120 }, // Frage
+  { wch: 60 }, // Antwort (vergrößert für längere Texte)
+  { wch: 10 }  // Punkt
+];
+  XLSX.utils.book_append_sheet(wb, ws1, 'Bewertung');
+
+  // --- Auswertung sheet ---
+  const summary = [["Dimension", "Reifegrad (1-5)", "Punkte (0-30)"]];
+  const sumRows = document.querySelectorAll('#summaryBody tr');
+  sumRows.forEach(r => {
+    const cells = r.children;
+    summary.push([cells[0].textContent, cells[1].textContent, cells[2].textContent]);
+  });
+  summary.push(["Gesamt", document.getElementById('gesamtReife').textContent, document.getElementById('gesamtPunkte').textContent]);
+
+  // --- Handlungsempfehlungen ---
+  summary.push([]);
+  summary.push(["Handlungsempfehlungen"]);
+  const recRows = document.querySelectorAll('#recommendationsArea .recommendation');
+  recRows.forEach(div => {
+    summary.push([div.querySelector('strong').textContent, div.querySelector('div').textContent]);
+     });
+
+      const ws2 = XLSX.utils.aoa_to_sheet(summary);
+      
+      // --- Kopfzeile Auswertung fett ---
+      const headerStyle2 = { font: { bold: true, color: { rgb: 'FF000000' } }, fill: { fgColor: { rgb: 'FFFFFFFF' } } };
+      ['A1', 'B1', 'C1'].forEach(cell => {
+        ws2[cell].s = headerStyle2;
+      });
+      ws2['!cellFormats'] = true;
+      
+      ws2['!cols'] = [
+  { wch: 40 }, // Dimension
+  { wch: 15 }, // Reifegrad
+  { wch: 15 }  // Punkte
+];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Auswertung');
+
+    // --- Feedback sheet mit Dropdown-Hinweisen ---
+  const feedback = [
+    ["Frage", "Antwort", "Hinweis / Auswahlmöglichkeiten"],
+    ["Wie verständlich sind die Fragen im Bewertungsmodell?", "", "Sehr verständlich, Eher verständlich, Neutral, Eher unverständlich, Sehr unverständlich"],
+    ["Wie hilfreich sind die Handlungsempfehlung?", "", "Sehr hilfreich, Hilfreich, Neutral, Wenig hilfreich, Nicht hilfreich"],
+    //["Wie realistisch sind die Bewertungen der Dimensionen?", "", "Sehr realistisch, Eher realistisch, Neutral, Eher unrealistisch, Sehr unrealistisch"],
+    ["Würden Sie das Modell für Ihr Unternehmen einsetzen?", "", "Ja, Vielleicht, Nein"],
+    ["Gibt es Anmerkungen oder Verbesserungsvorschläge?", "", "Freitextfeld"],
+    ["Wie realistisch sind die Handlungsempfehlungen im Bezug auf Ihre Unternehmensumgebung?", "", "Sehr realistisch, Eher realistisch, Neutral, Eher unrealistisch, Sehr unrealistisch"],
+    ["Wie gut lassen sich die Empfehlungen auf Ihre spezifischen PLM-/CAD-/ERP-Systeme übertragen?", "", "Sehr gut, Eher gut, Neutral, Eher schlecht, Überhaupt nicht"],
+    ["Wie einfach sind die Vorschläge in der täglichen Praxis umzusetzen?", "", "Sehr einfach, Eher einfach, Neutral, Eher schwierig, Sehr schwierig"],
+    ["Fehlen Ihrer Meinung nach wichtige Aspekte in den Bewertungsfragen?", "", "Nein, Alles abgedeckt, Teilweise, Ja, Viele fehlen"],
+     ["Sind die Reifegrade in den Dimensionen zutreffend auf die reale aktuelle Systemlandschaft im Unternehmen?", "","Sehr zutreffend, zutreffend, teilweise zutreffend, selten zutreffend, nicht zutreffend "],
+    ["Wie bewerten Sie insgesamt den Nutzen des Modells für Ihr Unternehmen?", "", "Sehr hoch, Hoch, Mittel, Gering, Sehr gering"]
+  ];
+      const wsFeedback = XLSX.utils.aoa_to_sheet(feedback);
+      
+      // --- Kopfzeile Feedback fett ---
+      const headerStyle3 = { font: { bold: true, color: { rgb: 'FF000000' } }, fill: { fgColor: { rgb: 'FFFFFFFF' } } };
+      ['A1', 'B1', 'C1'].forEach(cell => {
+        wsFeedback[cell].s = headerStyle3;
+      });
+      wsFeedback['!cellFormats'] = true;
+      
+      wsFeedback['!cols'] = [
+  { wch: 100 }, // Frage
+  { wch: 40 }, // Antwort
+  { wch: 50 }  // Hinweis / Auswahlmöglichkeiten
+];
+  XLSX.utils.book_append_sheet(wb, wsFeedback, 'Feedback');
+ 
+  // --- Workbook Styles vorbereiten ---
+  if (!wb.styles) wb.styles = [];
+  
+  // Stil 1: Fett für Kopfzeilen
+  const boldStyleId = 1;
+  wb.styles[boldStyleId] = { font: { bold: true }, numFmtId: 0 };
+  
+  // Styles zu allen Sheets hinzufügen
+  [ws1, ws2, wsFeedback].forEach((sheet, idx) => {
+    if (!sheet['!cellFormats']) sheet['!cellFormats'] = {};
+    sheet['!cellFormats']['A1'] = boldStyleId;
+    sheet['!cellFormats']['B1'] = boldStyleId;
+    sheet['!cellFormats']['C1'] = boldStyleId;
+    if (idx === 0) sheet['!cellFormats']['D1'] = boldStyleId; // nur bei Bewertung
+  });
+  
+  // --- Datei speichern ---
+  const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  const blob = new Blob([wbout], { type: "application/octet-stream" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'PLM_Reifegradmodell.xlsx';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+});
+
+document.getElementById('exportPdf').addEventListener('click', async () => {
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+
+  // --- Seite 1: Bewertung ---
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+  document.querySelector('.tab[data-tab="bewertung"]').classList.add('active');
+  document.getElementById('bewertungCard').style.display = 'block';
+  document.getElementById('auswertungCard').style.display = 'none';
+  await new Promise(res => setTimeout(res, 300));
+
+  const bewCanvas = await html2canvas(document.getElementById('bewertungCard'), { scale: 2, useCORS: true });
+  const bewImgData = bewCanvas.toDataURL('image/png');
+  const ratio1 = Math.min(pageWidth / bewCanvas.width, pageHeight / bewCanvas.height);
+  pdf.addImage(bewImgData, 'PNG', (pageWidth - bewCanvas.width * ratio1) / 2, 20, bewCanvas.width * ratio1, bewCanvas.height * ratio1);
+
+  // --- Seite 2: Auswertung ---
+  pdf.addPage();
+  document.getElementById('bewertungCard').style.display = 'none';
+  document.getElementById('auswertungCard').style.display = 'block';
+  await new Promise(res => setTimeout(res, 300));
+
+  const auswCanvas = await html2canvas(document.getElementById('auswertungCard'), { scale: 2, useCORS: true });
+  const auswImgData = auswCanvas.toDataURL('image/png');
+  const ratio2 = Math.min(pageWidth / auswCanvas.width, pageHeight / auswCanvas.height);
+  pdf.addImage(auswImgData, 'PNG', (pageWidth - auswCanvas.width * ratio2) / 2, 20, auswCanvas.width * ratio2, auswCanvas.height * ratio2);
+
+  pdf.save('PLM_Reifegradmodell.pdf');
+
+  // --- Ansicht zurücksetzen ---
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+  document.querySelector('.tab[data-tab="bewertung"]').classList.add('active');
+  document.getElementById('bewertungCard').style.display = 'block';
+  document.getElementById('auswertungCard').style.display = 'none';
+});
+
+// Speichern aller aktuellen Dropdown-Werte
+function saveAnswers() {
+  const answers = {};
+  const comments = {};
+  document.querySelectorAll('#questionsBody select').forEach((sel, i) => {
+    answers[i] = sel.value;
+  });
+  document.querySelectorAll('#questionsBody textarea').forEach((ta, i) => {
+    comments[i] = ta.value;
+  });
+  localStorage.setItem('plm_reifegrad_antworten', JSON.stringify(answers));
+  localStorage.setItem('plm_reifegrad_kommentare', JSON.stringify(comments));
+}
+
+// Antworten beim Laden wiederherstellen
+function restoreAnswers() {
+  const saved = localStorage.getItem('plm_reifegrad_antworten');
+  if (!saved) return;
+  const answers = JSON.parse(saved);
+  document.querySelectorAll('#questionsBody select').forEach((sel, i) => {
+    if (answers[i]) sel.value = answers[i];
+  });
+  
+  const savedComments = localStorage.getItem('plm_reifegrad_kommentare');
+  if (savedComments) {
+    const comments = JSON.parse(savedComments);
+    document.querySelectorAll('#questionsBody textarea').forEach((ta, i) => {
+      if (comments[i]) ta.value = comments[i];
+    });
+  }
+}
+
+// Antworten löschen (Neu starten)
+function resetAnswers() {
+  if (confirm('Möchten Sie wirklich alle Eingaben zurücksetzen?')) {
+    localStorage.removeItem('plm_reifegrad_antworten');
+    localStorage.removeItem('plm_reifegrad_kommentare');
+    document.querySelectorAll('#questionsBody select').forEach(sel => sel.value = '');
+    document.querySelectorAll('#questionsBody textarea').forEach(ta => ta.value = '');
+    document.querySelectorAll('#questionsBody td:last-child').forEach(td => td.textContent = '');
+    alert('Alle Eingaben wurden zurückgesetzt.');
+  }
+}
+
+// Ereignisse verbinden
+document.addEventListener('change', e => {
+  if (e.target.matches('#questionsBody select') || e.target.matches('#questionsBody textarea')) saveAnswers();
+});
+document.getElementById('resetAll').addEventListener('click', resetAnswers);
+
+// Beim Laden der Seite gespeicherte Antworten laden
+document.addEventListener('DOMContentLoaded', restoreAnswers);
+
+  </script>
+</body>
+
+</html>
